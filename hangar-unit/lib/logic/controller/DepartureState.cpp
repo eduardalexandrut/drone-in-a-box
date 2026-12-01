@@ -17,7 +17,8 @@ ControllerState* DepartureState::next(ControllerTask& context)
 
     if (bb.getDroneState() == DroneState::IN_MISSION && !bb.isDroneDetected())
     {
-        return this; //&context.droneOutState();
+        return &context.droneOutState;
+
     }
     return this;
 }

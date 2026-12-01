@@ -51,6 +51,14 @@ static void goToDeparture(Fixture& f) {
     f.controller.tick();
 }
 
+// From IDLE to DRONE_OUT: take-off, door open, then the drone out of the hangar.
+static void goToDroneOut(Fixture& f) {
+    goToDeparture(f);
+    f.bb.setDroneState(DroneState::IN_MISSION);
+    f.bb.setDroneDetected(false);
+    f.controller.tick();
+}
+
 void setUp() {}
 void tearDown() {}
 
@@ -278,8 +286,6 @@ void test_departure_timeout_starts_on_entry() {
     TEST_ASSERT_TRUE(f.bb.getHangarState() == HangarState::DEPARTURE);
 }
 
-// --- enable when DroneOutState exists ---------------------------------------
-
 void test_departure_goes_to_drone_out() {
     Fixture f;
     goToDeparture(f);
@@ -291,7 +297,6 @@ void test_departure_goes_to_drone_out() {
     TEST_ASSERT_TRUE(f.bb.getHangarState() == HangarState::DRONE_OUT);
 }
 
-// --- enable when AlarmState exists ------------------------------------------
 
 void test_departure_times_out_after_15_seconds() {
     Fixture f;
@@ -315,6 +320,130 @@ void test_departure_alarm_when_drone_goes_offline() {
 // --- enable when the outbox exists ------------------------------------------
 // test_departure_sends_granted_on_entry: after goToDeparture, the outbox
 // contains one GRANTED message with reqId 42.
+
+// ---------------------------------------------------------------------------
+// DroneOutState
+// ---------------------------------------------------------------------------
+
+void test_drone_out_closes_the_door() {
+    Fixture f;
+
+    goToDroneOut(f);
+
+    TEST_ASSERT_TRUE(f.bb.getDoorCommand() == DoorCommand::CLOSE_DOOR);
+}
+
+void test_drone_out_publishes_its_state() {
+    Fixture f;
+
+    goToDroneOut(f);
+
+    TEST_ASSERT_TRUE(f.bb.getHangarState() == HangarState::DRONE_OUT);
+}
+
+void test_drone_out_stays_without_requests() {
+    Fixture f;
+    goToDroneOut(f);
+
+    tickN(f.controller, 10);
+
+    TEST_ASSERT_TRUE(f.bb.getHangarState() == HangarState::DRONE_OUT);
+}
+
+void test_drone_out_has_no_timeout() {
+    Fixture f;
+    goToDroneOut(f);
+
+    tickN(f.controller, 6000);   // 10 minutes: a mission can last long
+
+    TEST_ASSERT_TRUE(f.bb.getHangarState() == HangarState::DRONE_OUT);
+}
+
+void test_drone_out_ignores_drone_offline() {
+    Fixture f;
+    goToDroneOut(f);
+    f.bb.setDroneOnline(false);   // out of Wi-Fi range during the mission
+
+    tickN(f.controller, 10);
+
+    TEST_ASSERT_TRUE(f.bb.getHangarState() == HangarState::DRONE_OUT);
+}
+
+void test_drone_out_ignores_takeoff_request() {
+    Fixture f;
+    goToDroneOut(f);
+    postRequest(f.bb, RequestType::TAKEOFF_REQ, 43);
+
+    f.controller.tick();
+
+    TEST_ASSERT_TRUE(f.bb.getHangarState() == HangarState::DRONE_OUT);
+}
+
+void test_drone_out_consumes_the_request() {
+    Fixture f;
+    goToDroneOut(f);
+    postRequest(f.bb, RequestType::TAKEOFF_REQ, 43);
+
+    f.controller.tick();
+
+    TEST_ASSERT_FALSE(f.bb.request().isPending());
+}
+
+void test_drone_out_emergency_sets_the_alarm_cause() {
+    Fixture f;
+    goToDroneOut(f);
+    f.bb.emergencyClose().post(true);
+
+    f.controller.tick();
+
+    TEST_ASSERT_TRUE(f.controller.getAlarmCause() == AlarmCause::EMERGENCY_CLOSE);
+}
+
+void test_drone_out_consumes_the_emergency() {
+    Fixture f;
+    goToDroneOut(f);
+    f.bb.emergencyClose().post(true);
+
+    f.controller.tick();
+
+    TEST_ASSERT_FALSE(f.bb.emergencyClose().isPending());
+}
+
+void test_drone_out_emergency_has_priority_over_landing() {
+    Fixture f;
+    goToDroneOut(f);
+    f.bb.emergencyClose().post(true);
+    postRequest(f.bb, RequestType::LANDING_REQ, 43);
+
+    f.controller.tick();
+
+    TEST_ASSERT_TRUE(f.controller.getAlarmCause() == AlarmCause::EMERGENCY_CLOSE);
+    TEST_ASSERT_TRUE(f.bb.request().isPending());   // the landing was not handled
+}
+
+// --- enable when AlarmState exists ------------------------------------------
+
+void test_drone_out_emergency_goes_to_alarm() {
+    Fixture f;
+    goToDroneOut(f);
+    f.bb.emergencyClose().post(true);
+
+    f.controller.tick();
+
+    TEST_ASSERT_TRUE(f.bb.getHangarState() == HangarState::ALARM);
+}
+
+// --- enable when AuthenticatingState exists ---------------------------------
+
+void test_drone_out_landing_goes_to_authenticating() {
+    Fixture f;
+    goToDroneOut(f);
+    postRequest(f.bb, RequestType::LANDING_REQ, 43);
+
+    f.controller.tick();
+
+    TEST_ASSERT_TRUE(f.bb.getHangarState() == HangarState::AUTHENTICATING);
+}
 
 int main() {
     UNITY_BEGIN();
@@ -346,13 +475,31 @@ int main() {
     RUN_TEST(test_departure_ignores_bad_weather);
     RUN_TEST(test_departure_does_not_time_out_too_early);
     RUN_TEST(test_departure_timeout_starts_on_entry);
-
-    // enable when DroneOutState exists
-    // RUN_TEST(test_departure_goes_to_drone_out);
+    RUN_TEST(test_departure_goes_to_drone_out);
 
     // enable when AlarmState exists
     // RUN_TEST(test_departure_times_out_after_15_seconds);
     // RUN_TEST(test_departure_alarm_when_drone_goes_offline);
+
+    // DroneOutState
+
+    RUN_TEST(test_drone_out_closes_the_door);
+    RUN_TEST(test_drone_out_publishes_its_state);
+    RUN_TEST(test_drone_out_stays_without_requests);
+    RUN_TEST(test_drone_out_has_no_timeout);
+    RUN_TEST(test_drone_out_ignores_drone_offline);
+    RUN_TEST(test_drone_out_ignores_takeoff_request);
+    RUN_TEST(test_drone_out_consumes_the_request);
+    RUN_TEST(test_drone_out_emergency_sets_the_alarm_cause);
+    RUN_TEST(test_drone_out_consumes_the_emergency);
+    RUN_TEST(test_drone_out_emergency_has_priority_over_landing);
+
+    // enable when AlarmState exists
+    // RUN_TEST(test_drone_out_emergency_goes_to_alarm);
+
+    // enable when AuthenticatingState exists
+    // RUN_TEST(test_drone_out_landing_goes_to_authenticating);
+
 
     return UNITY_END();
 }
