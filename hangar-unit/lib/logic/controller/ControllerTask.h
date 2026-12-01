@@ -6,6 +6,7 @@
 #define DRONE_IN_A_BOX_CONTROLLERTASK_H
 #include "ControllerState.h"
 #include "DepartureState.h"
+#include "DroneOutState.h"
 #include "IdleState.h"
 #include "TakeOffPrepState.h"
 #include "../HangarBlackBoard.h"
@@ -36,9 +37,13 @@ public:
         current->outputs(*this);
     }
 
+    void setAlarmCause(AlarmCause cause) { alarmCause = cause; }
+    AlarmCause getAlarmCause() const { return alarmCause; }
+
     IdleState idle;
     TakeOffPrepState takeOffPrepState;
     DepartureState departureState;
+    DroneOutState droneOutState;
 
     HangarBlackBoard& blackBoard()
     {
@@ -51,5 +56,6 @@ private:
     HangarBlackBoard& bb;
     ControllerState* current;
     int ticksInState = 0;
+    AlarmCause alarmCause;
 };
 #endif //DRONE_IN_A_BOX_CONTROLLERTASK_H

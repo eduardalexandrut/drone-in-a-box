@@ -26,6 +26,14 @@ enum class DroneState {
     EMERGENCY
 };
 
+enum class AlarmCause {
+    NONE,
+    EMERGENCY_CLOSE,
+    DEPARTURE_TIMEOUT,
+    LANDING_TIMEOUT,
+    DRONE_OFFLINE
+};
+
 inline const char* toString(DroneState s) {
     switch (s) {
     case DroneState::UNKNOWN:       return "UNKNOWN";
