@@ -20,5 +20,15 @@ ControllerState* DepartureState::next(ControllerTask& context)
         return &context.droneOutState;
 
     }
+
+    if (!bb.isDroneOnline()) {
+        context.setAlarmCause(AlarmCause::DRONE_OFFLINE);
+        return &context.alarmState;
+    }
+
+    if (context.elapsed(15000)) {
+        context.setAlarmCause(AlarmCause::DEPARTURE_TIMEOUT);
+        return &context.alarmState;
+    }
     return this;
 }

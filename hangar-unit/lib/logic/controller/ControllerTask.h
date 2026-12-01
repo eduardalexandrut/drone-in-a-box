@@ -4,6 +4,7 @@
 
 #ifndef DRONE_IN_A_BOX_CONTROLLERTASK_H
 #define DRONE_IN_A_BOX_CONTROLLERTASK_H
+#include "AlarmState.h"
 #include "ControllerState.h"
 #include "DepartureState.h"
 #include "DroneOutState.h"
@@ -19,21 +20,15 @@ public:
     {
     }
 
-    void tick() override
-    {
-        ControllerState* next = current->next(*this);
+    void tick() override {
+        ticksInState++;
 
-        if (next != current)
-        {
-            current = next;
+        ControllerState* nextState = current->next(*this);
+        if (nextState != current) {
+            current = nextState;
             ticksInState = 0;
             current->onEnter(*this);
         }
-        else
-        {
-            ticksInState++;
-        }
-
         current->outputs(*this);
     }
 
@@ -44,6 +39,7 @@ public:
     TakeOffPrepState takeOffPrepState;
     DepartureState departureState;
     DroneOutState droneOutState;
+    AlarmState alarmState;
 
     HangarBlackBoard& blackBoard()
     {

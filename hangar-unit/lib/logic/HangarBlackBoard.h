@@ -20,6 +20,7 @@ public:
     DroneState getDroneState() const { return droneState; }
     bool isDroneOnline() const { return droneOnline; }
     Event<bool>& emergencyClose() { return emergencyCloseEvent; }
+    AlarmCause getAlarmCause() const { return alarmCause; }
 
     void setDoorState(DoorState doorState) { this->doorState = doorState; }
     void setDoorCommand(DoorCommand doorCommand) { this->doorCommand = doorCommand; }
@@ -31,6 +32,7 @@ public:
     void setDroneDetected(bool droneDetected) { this->droneDetected = droneDetected; }
     void setDroneState(DroneState droneState) { this->droneState = droneState; }
     void setDroneOnline(bool droneOnline) { this->droneOnline = droneOnline; }
+    void setAlarmCause(AlarmCause cause) { this->alarmCause = cause; }
 
 private:
     DoorState doorState = DoorState::CLOSED;
@@ -46,6 +48,8 @@ private:
     DroneState droneState = DroneState::UNKNOWN;
     bool droneOnline = false;
     Event<bool> emergencyCloseEvent;
+    AlarmCause alarmCause;
+
 };
 
 #endif //DRONE_IN_A_BOX_HANGARBLACKBOARD_H

@@ -421,8 +421,6 @@ void test_drone_out_emergency_has_priority_over_landing() {
     TEST_ASSERT_TRUE(f.bb.request().isPending());   // the landing was not handled
 }
 
-// --- enable when AlarmState exists ------------------------------------------
-
 void test_drone_out_emergency_goes_to_alarm() {
     Fixture f;
     goToDroneOut(f);
@@ -476,13 +474,10 @@ int main() {
     RUN_TEST(test_departure_does_not_time_out_too_early);
     RUN_TEST(test_departure_timeout_starts_on_entry);
     RUN_TEST(test_departure_goes_to_drone_out);
-
-    // enable when AlarmState exists
-    // RUN_TEST(test_departure_times_out_after_15_seconds);
-    // RUN_TEST(test_departure_alarm_when_drone_goes_offline);
+    RUN_TEST(test_departure_times_out_after_15_seconds);
+    RUN_TEST(test_departure_alarm_when_drone_goes_offline);
 
     // DroneOutState
-
     RUN_TEST(test_drone_out_closes_the_door);
     RUN_TEST(test_drone_out_publishes_its_state);
     RUN_TEST(test_drone_out_stays_without_requests);
@@ -493,9 +488,7 @@ int main() {
     RUN_TEST(test_drone_out_emergency_sets_the_alarm_cause);
     RUN_TEST(test_drone_out_consumes_the_emergency);
     RUN_TEST(test_drone_out_emergency_has_priority_over_landing);
-
-    // enable when AlarmState exists
-    // RUN_TEST(test_drone_out_emergency_goes_to_alarm);
+    RUN_TEST(test_drone_out_emergency_goes_to_alarm);
 
     // enable when AuthenticatingState exists
     // RUN_TEST(test_drone_out_landing_goes_to_authenticating);

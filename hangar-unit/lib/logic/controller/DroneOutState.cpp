@@ -19,7 +19,7 @@ ControllerState* DroneOutState::next(ControllerTask& context)
     if (bb.emergencyClose().consume(emergency))
     {
         context.setAlarmCause(AlarmCause::EMERGENCY_CLOSE);
-        return this;
+        return &context.alarmState;
     }
 
     Request request;
