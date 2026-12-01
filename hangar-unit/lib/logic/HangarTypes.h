@@ -12,7 +12,36 @@ enum HangarState {
     IDLE, TAKEOFF_PREP, DEPARTURE, DRONE_OUT, AUTHENTICATING, LANDING_PREP,
     LANDING_WAIT, DENYING, ALARM
 };
+enum class DroneState {
+    UNKNOWN,        // nothing received yet
+    AT_REST,
+    TAKEOFF_REQ,
+    LEAVING,
+    IN_MISSION,
+    RETURNING,
+    LANDING_REQ,
+    AUTH_RESPONSE,
+    HOLDING,
+    LANDING,
+    EMERGENCY
+};
 
+inline const char* toString(DroneState s) {
+    switch (s) {
+    case DroneState::UNKNOWN:       return "UNKNOWN";
+    case DroneState::AT_REST:       return "AT_REST";
+    case DroneState::TAKEOFF_REQ:   return "TAKEOFF_REQ";
+    case DroneState::LEAVING:       return "LEAVING";
+    case DroneState::IN_MISSION:    return "IN_MISSION";
+    case DroneState::RETURNING:     return "RETURNING";
+    case DroneState::LANDING_REQ:   return "LANDING_REQ";
+    case DroneState::AUTH_RESPONSE: return "AUTH_RESPONSE";
+    case DroneState::HOLDING:       return "HOLDING";
+    case DroneState::LANDING:       return "LANDING";
+    case DroneState::EMERGENCY:     return "EMERGENCY";
+    }
+    return "?";
+}
 inline const char* toString( DoorState doorState ) {
     switch( doorState ) {
         case DoorState::CLOSING:

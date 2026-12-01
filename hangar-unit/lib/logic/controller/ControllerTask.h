@@ -5,6 +5,7 @@
 #ifndef DRONE_IN_A_BOX_CONTROLLERTASK_H
 #define DRONE_IN_A_BOX_CONTROLLERTASK_H
 #include "ControllerState.h"
+#include "DepartureState.h"
 #include "IdleState.h"
 #include "TakeOffPrepState.h"
 #include "../HangarBlackBoard.h"
@@ -37,6 +38,7 @@ public:
 
     IdleState idle;
     TakeOffPrepState takeOffPrepState;
+    DepartureState departureState;
 
     HangarBlackBoard& blackBoard()
     {

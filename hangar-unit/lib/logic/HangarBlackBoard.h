@@ -17,6 +17,8 @@ public:
     bool isDroneDetected() const { return droneDetected; }
     Event<bool>& resetFromBadge() { return resetFromBadgeEvent; }
     Event<Request>& request() { return requestEvent; }
+    DroneState getDroneState() const { return droneState; }
+    bool isDroneOnline() const { return droneOnline; }
 
     void setDoorState(DoorState doorState) { this->doorState = doorState; }
     void setDoorCommand(DoorCommand doorCommand) { this->doorCommand = doorCommand; }
@@ -26,6 +28,8 @@ public:
     void setHumidity(int humidity) { this->humidity = humidity; }
     void setEnvOk(bool envOk) { this->envOk = envOk; }
     void setDroneDetected(bool droneDetected) { this->droneDetected = droneDetected; }
+    void setDroneState(DroneState droneState) { this->droneState = droneState; }
+    void setDroneOnline(bool droneOnline) { this->droneOnline = droneOnline; }
 
 private:
     DoorState doorState = DoorState::CLOSED;
@@ -38,6 +42,8 @@ private:
     bool droneDetected = false;
     Event<bool> resetFromBadgeEvent;// a reference, so producer and consumer work on the same object
     Event<Request> requestEvent;
+    DroneState droneState = DroneState::UNKNOWN;
+    bool droneOnline = false;
 };
 
 #endif //DRONE_IN_A_BOX_HANGARBLACKBOARD_H
