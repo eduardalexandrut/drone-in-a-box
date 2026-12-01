@@ -3,10 +3,13 @@
 
 #include "Event.h"
 #include "HangarTypes.h"
+#include "OutgoingMessage.h"
 #include "Request.h"
 
 class HangarBlackBoard {
 public:
+    static const int OUTBOX_SIZE = 4;
+
     DoorState getDoorState() const { return doorState; }
     DoorCommand getDoorCommand() const { return doorCommand; }
     int getDoorPosition() const { return doorPosition; }
@@ -33,6 +36,8 @@ public:
     void setDroneState(DroneState droneState) { this->droneState = droneState; }
     void setDroneOnline(bool droneOnline) { this->droneOnline = droneOnline; }
     void setAlarmCause(AlarmCause cause) { this->alarmCause = cause; }
+    FixedQueue<OutgoingMessage, OUTBOX_SIZE>& outbox() { return outboxQueue; }
+
 
 private:
     DoorState doorState = DoorState::CLOSED;
@@ -49,7 +54,7 @@ private:
     bool droneOnline = false;
     Event<bool> emergencyCloseEvent;
     AlarmCause alarmCause;
-
+    FixedQueue<OutgoingMessage, OUTBOX_SIZE> outboxQueue;
 };
 
 #endif //DRONE_IN_A_BOX_HANGARBLACKBOARD_H
