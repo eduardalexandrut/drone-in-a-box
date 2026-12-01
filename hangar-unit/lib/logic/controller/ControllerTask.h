@@ -6,33 +6,44 @@
 #define DRONE_IN_A_BOX_CONTROLLERTASK_H
 #include "ControllerState.h"
 #include "IdleState.h"
+#include "TakeOffPrepState.h"
 #include "../HangarBlackBoard.h"
 #include "../../../../common/src/AbstractTask.h"
 
 class ControllerTask : public AbstractTask
 {
-    public:
-        ControllerTask(HangarBlackBoard& bb): bb(bb), current(&idle) {}
+public:
+    ControllerTask(HangarBlackBoard& bb) : bb(bb), current(&idle)
+    {
+    }
 
-        void tick() override
+    void tick() override
+    {
+        ControllerState* next = current->next(*this);
+
+        if (next != current)
         {
-            ControllerState* next = current->next(*this);
-
-            if (next != current)
-            {
-                current = next;
-                ticksInState = 0;
-                current->onEnter(*this);
-
-            } else
-            {
-                timeElapsed++;
-            }
-
-            current->outputs(*this);
+            current = next;
+            ticksInState = 0;
+            current->onEnter(*this);
+        }
+        else
+        {
+            ticksInState++;
         }
 
-        IdleState idle;
+        current->outputs(*this);
+    }
+
+    IdleState idle;
+    TakeOffPrepState takeOffPrepState;
+
+    HangarBlackBoard& blackBoard()
+    {
+        return bb;
+    };
+
+    bool elapsed(int ms) const { return ticksInState * getPeriod() >= ms; }
 
 private:
     HangarBlackBoard& bb;

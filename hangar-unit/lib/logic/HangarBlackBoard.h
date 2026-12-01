@@ -3,6 +3,7 @@
 
 #include "Event.h"
 #include "HangarTypes.h"
+#include "Request.h"
 
 class HangarBlackBoard {
 public:
@@ -15,6 +16,7 @@ public:
     bool isEnvOk() const { return envOk; }
     bool isDroneDetected() const { return droneDetected; }
     Event<bool>& resetFromBadge() { return resetFromBadgeEvent; }
+    Event<Request>& request() { return requestEvent; }
 
     void setDoorState(DoorState doorState) { this->doorState = doorState; }
     void setDoorCommand(DoorCommand doorCommand) { this->doorCommand = doorCommand; }
@@ -35,6 +37,7 @@ private:
     bool envOk = false;
     bool droneDetected = false;
     Event<bool> resetFromBadgeEvent;// a reference, so producer and consumer work on the same object
+    Event<Request> requestEvent;
 };
 
 #endif //DRONE_IN_A_BOX_HANGARBLACKBOARD_H
