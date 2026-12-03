@@ -1,18 +1,13 @@
-//
-// Created by aedua on 12/1/2026.
-//
+#ifndef DRONE_IN_A_BOX_DEPARTURE_STATE_H
+#define DRONE_IN_A_BOX_DEPARTURE_STATE_H
 
-#ifndef DRONE_IN_A_BOX_DEPARTURESTATE_H
-#define DRONE_IN_A_BOX_DEPARTURESTATE_H
 #include "ControllerState.h"
 
-
-class DepartureState : public ControllerState
-{
-    public:
-        void outputs(ControllerTask& context) override;
-        ControllerState* next(ControllerTask& context) override;
+class DepartureState : public ControllerState {
+public:
+    void onEnter(ControllerTask& context) override;
+    void outputs(ControllerTask& context) override;
+    ControllerState* next(ControllerTask& context) override;
 };
 
-
-#endif //DRONE_IN_A_BOX_DEPARTURESTATE_H
+#endif //DRONE_IN_A_BOX_DEPARTURE_STATE_H

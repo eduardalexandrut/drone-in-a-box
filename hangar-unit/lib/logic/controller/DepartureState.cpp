@@ -1,24 +1,36 @@
-//
-// Created by aedua on 12/1/2026.
-//
-
 #include "DepartureState.h"
 #include "ControllerTask.h"
 
-void DepartureState::outputs(ControllerTask& context)
-{
-    context.blackBoard().setDoorCommand(DoorCommand::OPEN_DOOR);
-    context.blackBoard().setHangarState(HangarState::DEPARTURE);
+// DEPARTURE: door fully open, take-off granted, waiting for the drone to be out
+
+void DepartureState::onEnter(ControllerTask& context) {
+    context.setEmergencyPending(false);
+    context.send(OutgoingType::GRANTED);
 }
 
-ControllerState* DepartureState::next(ControllerTask& context)
-{
+void DepartureState::outputs(ControllerTask& context) {
+    HangarBlackBoard& bb = context.blackBoard();
+    bb.setDoorCommand(DoorCommand::OPEN_DOOR);
+    bb.setHangarState(HangarState::DEPARTURE);
+}
+
+ControllerState* DepartureState::next(ControllerTask& context) {
     HangarBlackBoard& bb = context.blackBoard();
 
-    if (bb.getDroneState() == DroneState::IN_MISSION && !bb.isDroneDetected())
-    {
-        return &context.droneOutState;
+    // the drone may be in the doorway: remember the emergency, close later (EC-15)
+    if (context.emergencyRequested()) {
+        context.setEmergencyPending(true);
+    }
 
+    context.discardRequest();
+
+    // two independent confirmations: the drone's state and the sensor
+    if (bb.getDroneState() == DroneState::IN_MISSION && !bb.isDroneDetected()) {
+        if (context.isEmergencyPending()) {
+            context.setAlarmCause(AlarmCause::EMERGENCY_CLOSE);
+            return &context.alarmState;
+        }
+        return &context.droneOutState;
     }
 
     if (!bb.isDroneOnline()) {
@@ -26,9 +38,10 @@ ControllerState* DepartureState::next(ControllerTask& context)
         return &context.alarmState;
     }
 
-    if (context.elapsed(15000)) {
+    if (context.elapsed(ControllerTask::DEPARTURE_TIMEOUT_MS)) {
         context.setAlarmCause(AlarmCause::DEPARTURE_TIMEOUT);
         return &context.alarmState;
     }
+
     return this;
 }

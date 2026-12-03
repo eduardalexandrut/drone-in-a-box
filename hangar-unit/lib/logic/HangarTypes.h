@@ -34,7 +34,7 @@ enum class AlarmCause {
     DRONE_OFFLINE
 };
 
-enum class DenialReason
+enum class DenyReason
 {
     NONE,
    BAD_WEATHER,

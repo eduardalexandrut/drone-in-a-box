@@ -19,7 +19,7 @@ struct OutgoingMessage
 {
     OutgoingType type = OutgoingType::GRANTED;
     uint32_t reqId = 0;
-    DenialReason reason = DenialReason::NONE;   // only for DENIED
+    DenyReason reason = DenyReason::NONE;   // only for DENIED
 };
 
 #endif //DRONE_IN_A_BOX_OUTGOINGMESSAGE_H

@@ -1,10 +1,12 @@
 #ifndef DRONE_IN_A_BOX_HANGARBLACKBOARD_H
 #define DRONE_IN_A_BOX_HANGARBLACKBOARD_H
 
+#include "AuthResponse.h"
 #include "Event.h"
 #include "HangarTypes.h"
 #include "OutgoingMessage.h"
 #include "Request.h"
+#include "FixedQueue.h"
 
 class HangarBlackBoard {
 public:
@@ -24,6 +26,7 @@ public:
     bool isDroneOnline() const { return droneOnline; }
     Event<bool>& emergencyClose() { return emergencyCloseEvent; }
     AlarmCause getAlarmCause() const { return alarmCause; }
+    DenyReason getDenyReason() const { return denyReason; }
 
     void setDoorState(DoorState doorState) { this->doorState = doorState; }
     void setDoorCommand(DoorCommand doorCommand) { this->doorCommand = doorCommand; }
@@ -36,7 +39,11 @@ public:
     void setDroneState(DroneState droneState) { this->droneState = droneState; }
     void setDroneOnline(bool droneOnline) { this->droneOnline = droneOnline; }
     void setAlarmCause(AlarmCause cause) { this->alarmCause = cause; }
+    void setDenyReason(DenyReason reason) { this->denyReason = reason; }
+
     FixedQueue<OutgoingMessage, OUTBOX_SIZE>& outbox() { return outboxQueue; }
+    Event<AuthResponse>& authResponse() { return authResponseEvent; }
+
 
 
 private:
@@ -55,6 +62,11 @@ private:
     Event<bool> emergencyCloseEvent;
     AlarmCause alarmCause;
     FixedQueue<OutgoingMessage, OUTBOX_SIZE> outboxQueue;
+
+    DenyReason denyReason = DenyReason::NONE;
+    Event<AuthResponse> authResponseEvent;
+
+
 };
 
 #endif //DRONE_IN_A_BOX_HANGARBLACKBOARD_H
