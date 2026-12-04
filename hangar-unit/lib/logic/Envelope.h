@@ -15,14 +15,14 @@ enum class MessageSrc
     CONTROL_UNIT
 };
 
-inline const char* toString(MessageSrc s) {
-    switch (s) {
-    case MessageSrc::DRONE:       return "DRONE";
-    case MessageSrc::HANGAR:       return "HANGAR";
-    case MessageSrc::CONTROL_UNIT: return "CONTROL_UNIT";
-    }
-    return "?";
-}
+// inline const char* toString(MessageSrc s) {
+//     switch (s) {
+//     case MessageSrc::DRONE:       return "DRONE";
+//     case MessageSrc::HANGAR:       return "HANGAR";
+//     case MessageSrc::CONTROL_UNIT: return "CONTROL_UNIT";
+//     }
+//     return "?";
+// }
 
 enum class MessageType
 {
