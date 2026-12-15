@@ -11,6 +11,7 @@
 #include "HangarBlackBoard.h"
 #include "OverridableEnvSensor.h"
 #include "OverridablePresenceSensor.h"
+#include "codec/ProtocolStrings.h"
 
 // Local maintenance interface: reads commands from the serial port
 // and applies them to the blackboard and to the overridable sensors.

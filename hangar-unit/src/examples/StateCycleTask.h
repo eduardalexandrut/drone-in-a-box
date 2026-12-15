@@ -11,6 +11,7 @@
 #include <Arduino.h>
 #include "AbstractTask.h"
 #include "HangarBlackBoard.h"
+#include "codec/ProtocolStrings.h"
 
 class StateCycleTask : public AbstractTask {
 public:
