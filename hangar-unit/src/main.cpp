@@ -1,4 +1,6 @@
 #include <Arduino.h>
+
+#include "ArduinoClock.h"
 #include "Scheduler.h"
 #include "HangarBlackBoard.h"
 #include "DoorTask.h"
@@ -18,9 +20,14 @@
 #include "TrafficLight.h"
 #include "examples/StateCycleTask.h"
 #include "StatusTask.h"
+#include "WifiMqttClient.h"
 #include "examples/UidPrintTask.h"
 #include "examples/PresencePrintTask.h"
 #include "../lib/logic/PresenceTask.h"
+#include "secrets.h"
+#include "WifiMqttClient.h"
+#include "ArduinoClock.h"
+#include "CommTask.h"
 
 // BlinkTask blink(LED_BUILTIN);
 // BlinkTask blink2(15);
@@ -59,9 +66,18 @@ UidPrintTask uidPrint(rfidReader);
 // PresenceTask presenceTask(bb, irSensor);
 // PresencePrintTask presencePrintTask(bb);
 
+WifiMqttClient mqtt(WIFI_SSID, WIFI_PASSWORD, MQTT_HOST, MQTT_PORT, MQTT_USER, MQTT_PASSWORD);
+ArduinoClock systemClock;
+CommTask commTask(mqtt, bb, systemClock);
+
 
 void setup() {
   Serial.begin(115200);
+  scheduler.init(50);      
+
+  mqtt.begin();
+  commTask.init(100);
+  scheduler.addTask(&commTask);
 
   // Trafficlight
   // light.begin();
@@ -82,9 +98,8 @@ void setup() {
   //
 
   // RFID
-  rfidReader.begin();
-  uidPrint.init(200);
-  scheduler.init(50);
+  // rfidReader.begin();
+  // uidPrint.init(200);
   // scheduler.addTask(&presenceTask);
   // scheduler.addTask(&presencePrintTask);
   // scheduler.addTask(&stateCycle);
@@ -92,7 +107,7 @@ void setup() {
   //
   // scheduler.addTask(&envMonitorTask);
   // scheduler.addTask(&envPrintTask);
-  scheduler.addTask(&uidPrint);
+  // scheduler.addTask(&uidPrint);
 }
 
 void loop() {
