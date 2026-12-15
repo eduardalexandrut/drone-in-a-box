@@ -5,6 +5,7 @@
 #ifndef DRONE_IN_A_BOX_MESSAGECODEC_H
 #define DRONE_IN_A_BOX_MESSAGECODEC_H
 #include "../Envelope.h"
+#include <stddef.h>      // size_t
 
 // Converts an Envelope to the JSON of the protocol and back.
 class MessageCodec {
