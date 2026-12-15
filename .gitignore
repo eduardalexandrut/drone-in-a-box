@@ -5,27 +5,33 @@
 *.iml
 
 # =========================
+# PlatformIO
+# =========================
+.pio/
+
+# =========================
+# Secrets
+# =========================
+**/secrets.h
+
+# =========================
 # Backend: Mosquitto MQTT
 # =========================
 # Ignore the MQTT persistence database and log files
 backend/mosquitto/data/*
 backend/mosquitto/log/*
 
-
 # =========================
 # Backend: Node-RED
 # =========================
 # Ignore downloaded dashboard nodes and libraries
 backend/nodered/data/node_modules/
+backend/nodered/data/.npm/
 
-# Ignore sensitive credentials and session files
+# Ignore sensitive credentials, session and runtime files
 backend/nodered/data/*_cred.json
 backend/nodered/data/.sessions.json
-backend/nodered/data/.config.runtime.json
+backend/nodered/data/.config.*.json
 
 # Ignore temporary backups
 backend/nodered/data/*.backup
-
-.pio/
-
-**/secrets.h
