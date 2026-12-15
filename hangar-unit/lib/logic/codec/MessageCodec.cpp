@@ -8,6 +8,8 @@
 #include "ProtocolStrings.h"
 #include <cstdio>
 
+static bool decodeData(JsonVariantConst data, Envelope& out);
+
 static bool readBool(JsonVariantConst object, const char* key, bool& out) {
     JsonVariantConst value = object[key];
     if (!value.is<bool>()) return false;
@@ -183,6 +185,30 @@ bool MessageCodec::encode(const Envelope& in, char* buffer, size_t size) {
 // ===========================================================================
 
 // Reads "data" according to the message type. false if a required field is wrong.
+bool MessageCodec::decode(const char* json, size_t length, Envelope& out) {
+    out = Envelope();                               // start from the defaults
+
+    JsonDocument doc;
+    DeserializationError error = deserializeJson(doc, json, length);
+    if (error) {
+        return false;                               // malformed JSON
+    }
+    JsonVariantConst root = doc.as<JsonVariantConst>();
+
+    if (!readUint32(root, "v", out.v) || out.v != PROTOCOL_VERSION) {
+        return false;
+    }
+    if (!readEnum(root, "type", out.type)) return false;
+    if (!readEnum(root, "src", out.src)) return false;
+    if (!readUint32(root, "ts", out.ts)) return false;
+
+    if (hasReqId(out.type) && !readUint32(root, "reqId", out.reqId)) {
+        return false;
+    }
+
+    return decodeData(root["data"], out);
+}
+
 static bool decodeData(JsonVariantConst data, Envelope& out) {
     switch (out.type) {
         case MessageType::STATE:
@@ -262,30 +288,6 @@ static bool decodeData(JsonVariantConst data, Envelope& out) {
             return true;                            // no "data"
     }
     return false;
-}
-
-bool MessageCodec::decode(const char* json, size_t length, Envelope& out) {
-    out = Envelope();                               // start from the defaults
-
-    JsonDocument doc;
-    DeserializationError error = deserializeJson(doc, json, length);
-    if (error) {
-        return false;                               // malformed JSON
-    }
-    JsonVariantConst root = doc.as<JsonVariantConst>();
-
-    if (!readUint32(root, "v", out.v) || out.v != PROTOCOL_VERSION) {
-        return false;
-    }
-    if (!readEnum(root, "type", out.type)) return false;
-    if (!readEnum(root, "src", out.src)) return false;
-    if (!readUint32(root, "ts", out.ts)) return false;
-
-    if (hasReqId(out.type) && !readUint32(root, "reqId", out.reqId)) {
-        return false;
-    }
-
-    return decodeData(root["data"], out);
 }
 
 // ===========================================================================

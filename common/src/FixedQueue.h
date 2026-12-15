@@ -31,6 +31,16 @@ public:
         return true;
     }
 
+    bool peek(T& out)
+    {
+        if (count == 0)
+        {
+            return false;
+        }
+        out = items[head];
+        return true;
+    }
+
     int size() const { return count; }
     bool isEmpty() const { return count == 0; }
     int getDropped() const { return dropped; }
