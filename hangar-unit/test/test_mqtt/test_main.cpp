@@ -2,14 +2,17 @@
 // Created by aedua on 12/4/2026.
 //
 
+
 #include <unity.h>
+#include <stdio.h>
 #include <string.h>
 #include <string>
 #include <vector>
+#include "CommTask.h"
 #include "mqtt/Topics.h"
 #include "mqtt/IMqttClient.h"
 #include "IncomingMessage.h"
-#include "CommTask.h"
+#include "auth/Authenticator.h"
 
 // MQTT client for the tests: no network.
 // - inject() simulates a message arriving from the broker
@@ -77,17 +80,35 @@ private:
     std::vector<IncomingMessage> inbox;
 };
 
+
+// ---------------------------------------------------------------------------
+// Fixture
+// ---------------------------------------------------------------------------
+
 class FakeClock : public IClock {
 public:
     uint32_t time = 1000;
     uint32_t now() const override { return time; }
 };
 
+class FakeRandom : public IRandom {
+public:
+    uint32_t counter = 0;
+    uint32_t next32() override { return ++counter; }
+};
+
+static const uint8_t KEY[32] = {
+    0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10,
+    0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x20
+};
+
 struct Fixture {
     HangarBlackBoard bb;
     FakeMqttClient mqtt;
     FakeClock clock;
-    CommTask comm{mqtt, bb, clock};
+    FakeRandom random;
+    Authenticator authenticator{KEY, sizeof KEY, "drone", random};
+    CommTask comm{mqtt, bb, clock, authenticator};
 
     Fixture() { comm.init(100); }
 };
@@ -155,13 +176,65 @@ void test_landing_request_is_posted() {
     TEST_ASSERT_EQUAL(RequestType::LANDING_REQ, r.type);
 }
 
-void test_auth_response_is_posted_but_refused_until_authenticator() {
-    f->mqtt.inject(TOPIC_DRONE_REQUEST,
-        R"({"v":1,"type":"AUTH_RESPONSE","src":"drone","ts":1,"reqId":3483,"data":{"hmac":"0000000000000000000000000000000000000000000000000000000000000000"}})");
+// sends a CHALLENGE through the outbox and returns the nonce the drone would receive
+static std::string challengeNonce(uint32_t reqId) {
+    pushOutgoing(OutgoingType::CHALLENGE, reqId);
+    f->comm.tick();
+    std::string json = f->mqtt.lastOn(TOPIC_HANGAR_RESPONSE);
+    size_t start = json.find("\"nonce\":\"") + 9;
+    return json.substr(start, 32);
+}
+
+static void injectAuthResponse(uint32_t reqId, const char* hmac) {
+    char json[256];
+    snprintf(json, sizeof json,
+             R"({"v":1,"type":"AUTH_RESPONSE","src":"drone","ts":1,"reqId":%lu,"data":{"hmac":"%s"}})",
+             static_cast<unsigned long>(reqId), hmac);
+    f->mqtt.inject(TOPIC_DRONE_REQUEST, json);
+}
+
+void test_challenge_carries_a_nonce() {
+    connectAndClear();
+    std::string nonce = challengeNonce(3483);
+    TEST_ASSERT_EQUAL(32, (int)nonce.size());
+    TEST_ASSERT_TRUE(f->authenticator.hasPendingChallenge());
+}
+
+void test_correct_auth_response_is_valid() {
+    connectAndClear();
+    std::string nonce = challengeNonce(3483);
+    char answer[HMAC_HEX_SIZE];
+    Authenticator::computeAnswer(KEY, sizeof KEY, nonce.c_str(), "drone", 3483, answer);   // what the drone does
+    injectAuthResponse(3483, answer);
     f->comm.tick();
     AuthResponse a;
     TEST_ASSERT_TRUE(f->bb.authResponse().consume(a));
     TEST_ASSERT_EQUAL_UINT32(3483, a.reqId);
+    TEST_ASSERT_TRUE(a.valid);
+}
+
+void test_wrong_auth_response_is_not_valid() {
+    connectAndClear();
+    challengeNonce(3483);
+    injectAuthResponse(3483, "0000000000000000000000000000000000000000000000000000000000000000");
+    f->comm.tick();
+    AuthResponse a;
+    TEST_ASSERT_TRUE(f->bb.authResponse().consume(a));
+    TEST_ASSERT_FALSE(a.valid);
+}
+
+void test_replayed_auth_response_is_not_valid() {
+    connectAndClear();
+    std::string nonce = challengeNonce(5);
+    char answer[HMAC_HEX_SIZE];
+    Authenticator::computeAnswer(KEY, sizeof KEY, nonce.c_str(), "drone", 5, answer);
+    injectAuthResponse(5, answer);
+    f->comm.tick();
+    AuthResponse a;
+    f->bb.authResponse().consume(a);
+    injectAuthResponse(5, answer);             // the same message again
+    f->comm.tick();
+    TEST_ASSERT_TRUE(f->bb.authResponse().consume(a));
     TEST_ASSERT_FALSE(a.valid);
 }
 
@@ -231,7 +304,7 @@ void test_reset_alarm_refused_when_not_in_alarm() {
     f->mqtt.inject(TOPIC_CMD_HANGAR,
         R"({"v":1,"type":"CMD","src":"controlunit","ts":1,"reqId":58,"data":{"command":"RESET_ALARM"}})");
     f->comm.tick();
-    TEST_ASSERT_FALSE(f->bb.resetFromBadge().isPending());
+    TEST_ASSERT_FALSE(f->bb.resetAlarm().isPending());
     std::string reply = f->mqtt.lastOn(TOPIC_HANGAR_CMD_REPLY);
     TEST_ASSERT_TRUE(contains(reply, "\"accepted\":false"));
     TEST_ASSERT_TRUE(contains(reply, "INVALID_STATE"));
@@ -243,7 +316,28 @@ void test_reset_alarm_forwarded_when_in_alarm() {
     f->mqtt.inject(TOPIC_CMD_HANGAR,
         R"({"v":1,"type":"CMD","src":"controlunit","ts":1,"reqId":59,"data":{"command":"RESET_ALARM"}})");
     f->comm.tick();
-    TEST_ASSERT_TRUE(f->bb.resetFromBadge().isPending());
+    ResetRequest r;
+    TEST_ASSERT_TRUE(f->bb.resetAlarm().consume(r));
+    TEST_ASSERT_TRUE(r.fromOperator);
+    TEST_ASSERT_EQUAL_UINT32(59, r.reqId);
+    // the reply comes from the controller, not from CommTask
+    TEST_ASSERT_EQUAL(0, f->mqtt.countOn(TOPIC_HANGAR_CMD_REPLY));
+}
+
+void test_cmd_reply_from_outbox_goes_to_cmd_reply_topic() {
+    connectAndClear();
+    OutgoingMessage m;
+    m.type = OutgoingType::CMD_REPLY;
+    m.reqId = 58;
+    m.accepted = false;
+    m.refusal = CmdRefusal::CAUSE_NOT_CLEARED;
+    f->bb.outbox().push(m);
+    f->comm.tick();
+    TEST_ASSERT_EQUAL(0, f->mqtt.countOn(TOPIC_HANGAR_RESPONSE));
+    std::string reply = f->mqtt.lastOn(TOPIC_HANGAR_CMD_REPLY);
+    TEST_ASSERT_TRUE(contains(reply, "\"reqId\":58"));
+    TEST_ASSERT_TRUE(contains(reply, "\"accepted\":false"));
+    TEST_ASSERT_TRUE(contains(reply, "CAUSE_NOT_CLEARED"));
 }
 
 void test_drone_command_refused_by_hangar() {
@@ -379,6 +473,43 @@ void test_timestamp_from_clock() {
     TEST_ASSERT_TRUE(contains(f->mqtt.lastOn(TOPIC_HANGAR_STATE), "\"ts\":123456"));
 }
 
+// ===========================================================================
+// door and environment
+// ===========================================================================
+
+void test_door_and_environment_published_on_connection() {
+    f->comm.tick();
+    TEST_ASSERT_EQUAL(1, f->mqtt.countOn(TOPIC_HANGAR_DOOR));
+    TEST_ASSERT_EQUAL(1, f->mqtt.countOn(TOPIC_HANGAR_ENVIRONMENT));
+}
+
+void test_door_state_change_published_at_once() {
+    connectAndClear();
+    f->bb.setDoorState(DoorState::OPENING);
+    f->comm.tick();
+    TEST_ASSERT_EQUAL(1, f->mqtt.countOn(TOPIC_HANGAR_DOOR));
+    TEST_ASSERT_TRUE(contains(f->mqtt.lastOn(TOPIC_HANGAR_DOOR), "\"state\":\"OPENING\""));
+    TEST_ASSERT_TRUE(f->mqtt.published.back().retained);
+}
+
+void test_door_position_limited_while_moving() {
+    connectAndClear();
+    f->bb.setDoorState(DoorState::OPENING);
+    f->comm.tick();                                   // published (state changed)
+    f->mqtt.published.clear();
+
+    f->clock.time += 100;
+    f->bb.setDoorPosition(20);
+    f->comm.tick();                                   // only 100 ms later: not yet
+    TEST_ASSERT_EQUAL(0, f->mqtt.countOn(TOPIC_HANGAR_DOOR));
+
+    f->clock.time += 200;
+    f->bb.setDoorPosition(40);
+    f->comm.tick();                                   // 300 ms: published
+    TEST_ASSERT_EQUAL(1, f->mqtt.countOn(TOPIC_HANGAR_DOOR));
+    TEST_ASSERT_TRUE(contains(f->mqtt.lastOn(TOPIC_HANGAR_DOOR), "\"position\":40"));
+}
+
 int main() {
     UNITY_BEGIN();
     // connection
@@ -387,7 +518,10 @@ int main() {
     // incoming
     RUN_TEST(test_takeoff_request_is_posted);
     RUN_TEST(test_landing_request_is_posted);
-    RUN_TEST(test_auth_response_is_posted_but_refused_until_authenticator);
+    RUN_TEST(test_challenge_carries_a_nonce);
+    RUN_TEST(test_correct_auth_response_is_valid);
+    RUN_TEST(test_wrong_auth_response_is_not_valid);
+    RUN_TEST(test_replayed_auth_response_is_not_valid);
     RUN_TEST(test_drone_state_sets_level);
     RUN_TEST(test_drone_status_sets_online);
     RUN_TEST(test_several_messages_in_one_tick);
@@ -399,6 +533,7 @@ int main() {
     RUN_TEST(test_reset_alarm_refused_when_not_in_alarm);
     RUN_TEST(test_reset_alarm_forwarded_when_in_alarm);
     RUN_TEST(test_drone_command_refused_by_hangar);
+    RUN_TEST(test_cmd_reply_from_outbox_goes_to_cmd_reply_topic);
     // outbox
     RUN_TEST(test_granted_is_published_on_response_topic);
     RUN_TEST(test_denied_carries_reason);
@@ -414,5 +549,9 @@ int main() {
     RUN_TEST(test_state_republished_after_reconnection);
     RUN_TEST(test_state_retried_if_publish_fails);
     RUN_TEST(test_timestamp_from_clock);
+    // door and environment
+    RUN_TEST(test_door_and_environment_published_on_connection);
+    RUN_TEST(test_door_state_change_published_at_once);
+    RUN_TEST(test_door_position_limited_while_moving);
     return UNITY_END();
 }

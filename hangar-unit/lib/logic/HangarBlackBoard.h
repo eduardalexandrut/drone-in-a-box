@@ -7,6 +7,8 @@
 #include "OutgoingMessage.h"
 #include "Request.h"
 #include "FixedQueue.h"
+#include "ResetRequest.h"
+#include "../../../common/src/Event.h"
 
 class HangarBlackBoard {
 public:
@@ -43,6 +45,7 @@ public:
 
     FixedQueue<OutgoingMessage, OUTBOX_SIZE>& outbox() { return outboxQueue; }
     Event<AuthResponse>& authResponse() { return authResponseEvent; }
+    Event<ResetRequest>& resetAlarm() { return resetAlarmEvent; }
 
 
 
@@ -65,6 +68,8 @@ private:
 
     DenyReason denyReason = DenyReason::NONE;
     Event<AuthResponse> authResponseEvent;
+
+    Event<ResetRequest> resetAlarmEvent;
 
 
 };

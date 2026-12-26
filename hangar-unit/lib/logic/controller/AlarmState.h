@@ -10,6 +10,7 @@ public:
 
 private:
     static bool isCauseCleared(ControllerTask& context);
+    static void denyRequest(ControllerTask& context);
 };
 
 #endif //DRONE_IN_A_BOX_ALARM_STATE_H

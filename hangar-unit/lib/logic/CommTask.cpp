@@ -10,19 +10,16 @@
 #include "mqtt/Topics.h"
 #include "IncomingMessage.h"
 
-CommTask::CommTask(IMqttClient& mqttClient, HangarBlackBoard& bb, IClock &clock):
-mqttClient(mqttClient), bb(bb), clock(clock) {}
+CommTask::CommTask(IMqttClient& mqttClient, HangarBlackBoard& bb, const IClock& clock,
+                   Authenticator& authenticator)
+    : mqttClient(mqttClient), bb(bb), clock(clock), authenticator(authenticator) {}
 
-void CommTask::tick()
-{
+void CommTask::tick() {
     mqttClient.update();
 
-    const bool isConnected = mqttClient.isConnected();
-
-    if (!isConnected)
-    {
+    if (!mqttClient.isConnected()) {
         wasConnected = false;
-        return;
+        return;                                  // the outbox waits for the reconnection
     }
 
     bool justReconnected = !wasConnected;
@@ -30,22 +27,21 @@ void CommTask::tick()
 
     handleIncoming();
     flushOutbox();
+    // after a reconnection: publish the current situation anyway (retained topics)
     publishStateIfChanged(justReconnected);
-
-
+    publishDoorIfChanged(justReconnected);
+    publishEnvironmentIfChanged(justReconnected);
 }
 
+// ===========================================================================
 // Incoming: MQTT -> blackboard
+// ===========================================================================
 
-void CommTask::handleIncoming()
-{
+void CommTask::handleIncoming() {
     IncomingMessage message;
-
-    while (mqttClient.popIncoming(message))
-    {
-        Envelope envelope;
-        if (!MessageCodec::decode(message.payload, message.length,envelope))
-        {
+    while (mqttClient.popIncoming(message)) {
+        Envelope env;
+        if (!MessageCodec::decode(message.payload, message.length, env)) {
             invalidMessages++;
             continue;
         }
@@ -53,18 +49,17 @@ void CommTask::handleIncoming()
         // The topic says who may send what: a message is accepted only
         // on the topic where the protocol expects it.
         if (strcmp(message.topic, TOPIC_DRONE_REQUEST) == 0) {
-            handleDroneRequest(envelope);
+            handleDroneRequest(env);
         } else if (strcmp(message.topic, TOPIC_DRONE_STATE) == 0) {
-            handleDroneState(envelope);
+            handleDroneState(env);
         } else if (strcmp(message.topic, TOPIC_DRONE_STATUS) == 0) {
-            handleDroneStatus(envelope);
+            handleDroneStatus(env);
         } else if (strcmp(message.topic, TOPIC_CMD_HANGAR) == 0) {
-            handleCommand(envelope);
+            handleCommand(env);
         } else {
             invalidMessages++;                   // a topic we are not interested in
         }
     }
-
 }
 
 void CommTask::handleDroneRequest(const Envelope& env) {
@@ -82,9 +77,7 @@ void CommTask::handleDroneRequest(const Envelope& env) {
         case MessageType::AUTH_RESPONSE: {
             AuthResponse response;
             response.reqId = env.reqId;
-            // TODO Authenticator: compare env.drone.hmac with the expected HMAC.
-            // Until then every answer is refused, so nobody lands by mistake.
-            response.valid = false;
+            response.valid = authenticator.verify(env.reqId, env.drone.hmac);
             bb.authResponse().post(response);
             break;
         }
@@ -122,17 +115,18 @@ void CommTask::handleCommand(const Envelope& env) {
             replyToCommand(env.reqId, true, CmdRefusal::NONE);
             break;
 
-        case OperatorCommand::RESET_ALARM:
+        case OperatorCommand::RESET_ALARM: {
             if (bb.getHangarState() != HangarState::ALARM) {
                 replyToCommand(env.reqId, false, CmdRefusal::INVALID_STATE);
                 break;
             }
-            // TODO: only the controller knows if the cause is cleared, so it
-            // should give the result (accepted or CAUSE_NOT_CLEARED).
-            // For now: the reset is forwarded and the command is accepted.
-            bb.resetFromBadge().post(true);
-            replyToCommand(env.reqId, true, CmdRefusal::NONE);
+            // only the controller knows if the cause is cleared: it sends the reply
+            ResetRequest reset;
+            reset.fromOperator = true;
+            reset.reqId = env.reqId;
+            bb.resetAlarm().post(reset);
             break;
+        }
 
         case OperatorCommand::START_MISSION:
         case OperatorCommand::RECALL:
@@ -141,56 +135,96 @@ void CommTask::handleCommand(const Envelope& env) {
     }
 }
 
+// ===========================================================================
 // Outgoing: blackboard -> MQTT
+// ===========================================================================
 
-void CommTask::publishStateIfChanged(bool force)
-{
-    HangarState hangarState = bb.getHangarState();
-    AlarmCause alarmCause = bb.getAlarmCause();
+void CommTask::flushOutbox() {
+    OutgoingMessage message;
+    while (bb.outbox().peek(message)) {
+        Envelope env = toEnvelope(message);
+        char buffer[JSON_BUFFER_SIZE];
+
+        if (!MessageCodec::encode(env, buffer, sizeof buffer)) {
+            droppedMessages++;                   // our bug: retrying would not help
+        } else if (!mqttClient.publish(topicFor(message.type), buffer, false)) {
+            return;                              // keep it in the outbox, retry next tick
+        }
+        bb.outbox().pop(message);                // sent (or dropped): remove it
+    }
+}
+
+void CommTask::publishStateIfChanged(bool force) {
+    HangarState state = bb.getHangarState();
+    AlarmCause cause = bb.getAlarmCause();
     bool droneDetected = bb.isDroneDetected();
 
-    const bool hasChanged = hangarState != lastState
-    || alarmCause != lastCause
-    || droneDetected != lastDroneDetected;
-
-    if (!hasChanged && !force)
-    {
+    bool changed = state != lastState
+                   || cause != lastCause
+                   || droneDetected != lastDroneDetected;
+    if (!changed && !force) {
         return;
     }
 
     Envelope env = newEnvelope(MessageType::STATE);
-    env.hangar.state = hangarState;
-    env.hangar.cause = alarmCause;
+    env.hangar.state = state;
+    env.hangar.cause = cause;
     env.hangar.droneDetected = droneDetected;
 
-    if (send(TOPIC_HANGAR_STATE, env, true))
-    {
-        lastState = hangarState;
-        lastCause = alarmCause;
+    if (send(TOPIC_HANGAR_STATE, env, true)) {   // retained
+        // remember only what was really published: on failure, retry next tick
+        lastState = state;
+        lastCause = cause;
         lastDroneDetected = droneDetected;
     }
-
-    // TODO: dib/hangar/door and dib/hangar/environment, when the blackboard
-    // has the door position, the temperature and the humidity.
 }
 
+void CommTask::publishDoorIfChanged(bool force) {
+    DoorState doorState = bb.getDoorState();
+    uint8_t position = bb.getDoorPosition();
+    uint32_t now = clock.now();
 
-void CommTask::flushOutbox()
-{
-    OutgoingMessage outgoing_message;
+    // a new door state is published at once; while the door moves,
+    // the position at most every DOOR_PUBLISH_INTERVAL_MS
+    bool stateChanged = doorState != lastDoorState;
+    bool positionChanged = position != lastDoorPosition
+                           && now - lastDoorPublishTime >= DOOR_PUBLISH_INTERVAL_MS;
+    if (!stateChanged && !positionChanged && !force) {
+        return;
+    }
 
-    while (bb.outbox().peek(outgoing_message))
-    {
-        Envelope envelope = toEnvelope(outgoing_message);
-        char buffer[JSON_BUFFER_SIZE];
+    Envelope env = newEnvelope(MessageType::DOOR);
+    env.hangar.doorState = doorState;
+    env.hangar.doorPosition = position;
 
-        if (!MessageCodec::encode(envelope, buffer, sizeof buffer))
-        {
-            droppedMessages++;
-        }  else if (!mqttClient.publish(TOPIC_HANGAR_RESPONSE, buffer, false)) {
-            return;                              // keep it in the outbox, retry next tick
-        }
-        bb.outbox().pop(outgoing_message);                // sent (or dropped): remove it
+    if (send(TOPIC_HANGAR_DOOR, env, true)) {
+        lastDoorState = doorState;
+        lastDoorPosition = position;
+        lastDoorPublishTime = now;
+    }
+}
+
+void CommTask::publishEnvironmentIfChanged(bool force) {
+    float temperature = bb.getTemperature();
+    uint8_t humidity = bb.getHumidity();
+    bool safe = bb.isEnvOk();
+
+    bool changed = temperature != lastTemperature   // exact compare is fine: same sensor value, same float
+                   || humidity != lastHumidity
+                   || safe != lastSafe;
+    if (!changed && !force) {
+        return;
+    }
+
+    Envelope env = newEnvelope(MessageType::ENVIRONMENT);
+    env.hangar.temperature = temperature;
+    env.hangar.humidity = humidity;
+    env.hangar.safe = safe;
+
+    if (send(TOPIC_HANGAR_ENVIRONMENT, env, true)) {
+        lastTemperature = temperature;
+        lastHumidity = humidity;
+        lastSafe = safe;
     }
 }
 
@@ -202,7 +236,9 @@ void CommTask::replyToCommand(uint32_t reqId, bool accepted, CmdRefusal reason) 
     send(TOPIC_HANGAR_CMD_REPLY, env, false);
 }
 
-// HELPERS
+// ===========================================================================
+// Helpers
+// ===========================================================================
 
 Envelope CommTask::newEnvelope(MessageType type) const {
     Envelope env;
@@ -212,19 +248,35 @@ Envelope CommTask::newEnvelope(MessageType type) const {
     return env;
 }
 
-Envelope CommTask::toEnvelope(const OutgoingMessage& message) const {
+// Not const: a CHALLENGE creates a new nonce in the Authenticator.
+// If the publish fails and is retried, a new nonce is made: the one the drone
+// finally receives is always the one the Authenticator remembers.
+Envelope CommTask::toEnvelope(const OutgoingMessage& message) {
     MessageType type = MessageType::GRANTED;
     switch (message.type) {
-    case OutgoingType::CHALLENGE: type = MessageType::CHALLENGE; break;
-    case OutgoingType::GRANTED:   type = MessageType::GRANTED;   break;
-    case OutgoingType::DENIED:    type = MessageType::DENIED;    break;
+        case OutgoingType::CHALLENGE: type = MessageType::CHALLENGE; break;
+        case OutgoingType::GRANTED:   type = MessageType::GRANTED;   break;
+        case OutgoingType::DENIED:    type = MessageType::DENIED;    break;
+        case OutgoingType::CMD_REPLY: type = MessageType::CMD_REPLY; break;
     }
 
     Envelope env = newEnvelope(type);
     env.reqId = message.reqId;
     env.hangar.reason = message.reason;
-    // TODO Authenticator: env.hangar.nonce for CHALLENGE (empty for now)
+    env.hangar.cmdReply.accepted = message.accepted;
+    env.hangar.cmdReply.reason = message.refusal;
+
+    if (message.type == OutgoingType::CHALLENGE) {
+        authenticator.createChallenge(message.reqId, env.hangar.nonce);
+    }
     return env;
+}
+
+const char* CommTask::topicFor(OutgoingType type) {
+    if (type == OutgoingType::CMD_REPLY) {
+        return TOPIC_HANGAR_CMD_REPLY;
+    }
+    return TOPIC_HANGAR_RESPONSE;
 }
 
 bool CommTask::send(const char* topic, const Envelope& env, bool retained) {

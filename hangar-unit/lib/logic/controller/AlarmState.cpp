@@ -37,3 +37,16 @@ bool AlarmState::isCauseCleared(ControllerTask& context) {
     // timeouts and drone offline: the drone must be reachable again
     return context.blackBoard().isDroneOnline();
 }
+
+// The drone gets an immediate answer instead of waiting for its timeout
+void AlarmState::denyRequest(ControllerTask &context) {
+    Request request;
+    if (!context.blackBoard().request().consume(request)) {
+        return;
+    }
+
+    context.setReqId(request.reqId);
+    context.setReason(DenyReason::ALARM_ACTIVE);
+    context.send(OutgoingType::DENIED);
+    context.setReason(DenyReason::NONE);
+}
