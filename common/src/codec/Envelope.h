@@ -6,7 +6,7 @@
 #define DRONE_IN_A_BOX_ENVELOPE_H
 #include <cstdint>
 
-#include "HangarTypes.h"
+#include "ProtocolTypes.h"
 
 enum class MessageSrc
 {
@@ -15,14 +15,6 @@ enum class MessageSrc
     CONTROL_UNIT
 };
 
-// inline const char* toString(MessageSrc s) {
-//     switch (s) {
-//     case MessageSrc::DRONE:       return "DRONE";
-//     case MessageSrc::HANGAR:       return "HANGAR";
-//     case MessageSrc::CONTROL_UNIT: return "CONTROL_UNIT";
-//     }
-//     return "?";
-// }
 
 enum class MessageType
 {

@@ -6,7 +6,7 @@
 #define DRONE_IN_A_BOX_OUTGOINGMESSAGE_H
 #include <stdint.h>
 
-#include "Envelope.h"
+#include "codec/Envelope.h"
 #include "HangarTypes.h"
 
 

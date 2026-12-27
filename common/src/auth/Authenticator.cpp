@@ -1,8 +1,8 @@
-#include "Authenticator.h"
+#include "auth/Authenticator.h"
 
 #include <stdio.h>
 #include <string.h>
-#include "HmacSha256.h"
+#include "auth/HmacSha256.h"
 
 Authenticator::Authenticator(const uint8_t* key, size_t keyLength, const char* droneId, IRandom& random)
     : key(key), keyLength(keyLength), droneId(droneId), random(random) {}

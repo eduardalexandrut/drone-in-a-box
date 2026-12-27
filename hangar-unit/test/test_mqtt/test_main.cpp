@@ -11,7 +11,7 @@
 #include "CommTask.h"
 #include "mqtt/Topics.h"
 #include "mqtt/IMqttClient.h"
-#include "IncomingMessage.h"
+#include "mqtt/IncomingMessage.h"
 #include "auth/Authenticator.h"
 
 // MQTT client for the tests: no network.

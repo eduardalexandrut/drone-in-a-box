@@ -1,6 +1,6 @@
 #include "IdleState.h"
 #include "ControllerTask.h"
-#include "../HangarTypes.h"
+#include "HangarTypes.h"
 
 // IDLE: drone inside, door closed
 

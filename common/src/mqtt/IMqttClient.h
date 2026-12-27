@@ -4,9 +4,7 @@
 
 #ifndef DRONE_IN_A_BOX_IMQTTCLIENT_H
 #define DRONE_IN_A_BOX_IMQTTCLIENT_H
-#include "../Envelope.h"
-
-struct IncomingMessage;
+#include "mqtt/IncomingMessage.h"
 
 class IMqttClient
 {

@@ -8,7 +8,7 @@
 
 #include "codec/MessageCodec.h"
 #include "mqtt/Topics.h"
-#include "IncomingMessage.h"
+#include "mqtt/IncomingMessage.h"
 
 CommTask::CommTask(IMqttClient& mqttClient, HangarBlackBoard& bb, const IClock& clock,
                    Authenticator& authenticator)

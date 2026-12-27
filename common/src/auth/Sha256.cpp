@@ -1,4 +1,4 @@
-#include "Sha256.h"
+#include "auth/Sha256.h"
 #include <string.h>
 
 // Round constants: first 32 bits of the fractional parts of the cube roots of the first 64 primes

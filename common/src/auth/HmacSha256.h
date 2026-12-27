@@ -3,7 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include "Sha256.h"
+#include "auth/Sha256.h"
 
 // HMAC-SHA256 (RFC 2104): a hash that only who knows the key can compute.
 void hmacSha256(const uint8_t* key, size_t keyLength,

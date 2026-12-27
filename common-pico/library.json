@@ -1,0 +1,5 @@
+{
+  "name": "dib-common-pico",
+  "version": "0.1.0",
+  "description": "Pico-only classes shared by hangar and drone: Wi-Fi/MQTT client, clock, random"
+}

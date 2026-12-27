@@ -5,7 +5,7 @@
 #include "WifiMqttClient.h"
 
 #include <string.h>
-#include "Envelope.h"
+#include "codec/Envelope.h"
 #include "codec/MessageCodec.h"
 #include "mqtt/Topics.h"
 

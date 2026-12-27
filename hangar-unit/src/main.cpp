@@ -23,7 +23,7 @@
 #include "WifiMqttClient.h"
 #include "examples/UidPrintTask.h"
 #include "examples/PresencePrintTask.h"
-#include "../lib/logic/PresenceTask.h"
+#include "PresenceTask.h"
 #include "secrets.h"
 #include "WifiMqttClient.h"
 #include "ArduinoClock.h"

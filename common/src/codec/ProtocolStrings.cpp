@@ -2,7 +2,7 @@
 // Created by aedua on 12/3/2026.
 //
 
-#include "ProtocolStrings.h"
+#include "codec/ProtocolStrings.h"
 #include <string.h>
 
 // ---------------------------------------------------------------------------

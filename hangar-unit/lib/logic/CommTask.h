@@ -6,7 +6,7 @@
 #define DRONE_IN_A_BOX_COMMTASK_H
 #include "HangarBlackBoard.h"
 #include "IClock.h"
-#include "../../../common/src/AbstractTask.h"
+#include "AbstractTask.h"
 #include "mqtt/IMqttClient.h"
 #include "auth/Authenticator.h"
 

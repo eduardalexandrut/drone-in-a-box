@@ -1,4 +1,4 @@
-#include "HmacSha256.h"
+#include "auth/HmacSha256.h"
 #include <string.h>
 
 void hmacSha256(const uint8_t* key, size_t keyLength,

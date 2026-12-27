@@ -10,7 +10,7 @@
 #include <PubSubClient.h>
 #include "FixedQueue.h"
 #include "mqtt/IMqttClient.h"
-#include "IncomingMessage.h"
+#include "mqtt/IncomingMessage.h"
 
 // Real MQTT client: Wi-Fi + PubSubClient.
 class WifiMqttClient : public IMqttClient {

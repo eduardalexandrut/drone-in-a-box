@@ -2,10 +2,10 @@
 // Created by aedua on 12/3/2026.
 //
 // Each reader returns false if the field is missing or has the wrong type.
-#include "MessageCodec.h"
+#include "codec/MessageCodec.h"
 #include <ArduinoJson.h>
 #include <string.h>
-#include "ProtocolStrings.h"
+#include "codec/ProtocolStrings.h"
 #include <cstdio>
 
 static bool decodeData(JsonVariantConst data, Envelope& out);

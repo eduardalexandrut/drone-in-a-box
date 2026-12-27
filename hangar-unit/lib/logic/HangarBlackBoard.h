@@ -8,7 +8,7 @@
 #include "Request.h"
 #include "FixedQueue.h"
 #include "ResetRequest.h"
-#include "../../../common/src/Event.h"
+#include "Event.h"
 
 class HangarBlackBoard {
 public:

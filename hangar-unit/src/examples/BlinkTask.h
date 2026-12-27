@@ -7,8 +7,7 @@
 
 
 // BlinkTask.h
-#pragma once
-#include "../../../common/src/AbstractTask.h"
+#include "AbstractTask.h"
 
 class BlinkTask : public AbstractTask {
 public:

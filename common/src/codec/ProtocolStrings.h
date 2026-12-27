@@ -6,8 +6,8 @@
 #define DRONE_IN_A_BOX_PROTOCOLSTRINGS_H
 
 
-#include "Envelope.h"
-#include "HangarTypes.h"
+#include "codec/Envelope.h"
+#include "ProtocolTypes.h"
 
 // Conversions between enums and the exact strings used in the JSON protocol.
 //

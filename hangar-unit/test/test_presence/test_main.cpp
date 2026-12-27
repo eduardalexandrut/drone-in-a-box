@@ -2,8 +2,8 @@
 // Created by aedua on 11/23/2026.
 //
 
-#include "../../lib/logic/IPresenceSensor.h"
-#include "../../lib/logic/PresenceTask.h"
+#include "IPresenceSensor.h"
+#include "PresenceTask.h"
 #include <unity.h>
 
 class FakePresenceSensor : public IPresenceSensor

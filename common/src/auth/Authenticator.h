@@ -3,8 +3,8 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include "IRandom.h"
-#include "Envelope.h"          // NONCE_HEX_SIZE, HMAC_HEX_SIZE
+#include "auth/IRandom.h"
+#include "codec/Envelope.h"          // NONCE_HEX_SIZE, HMAC_HEX_SIZE
 
 // Challenge-response authentication of the drone (protocol: "Authentication handshake").
 //
