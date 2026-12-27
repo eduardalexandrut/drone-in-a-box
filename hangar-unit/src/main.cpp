@@ -28,6 +28,7 @@
 #include "WifiMqttClient.h"
 #include "ArduinoClock.h"
 #include "CommTask.h"
+#include "auth/Authenticator.h"
 
 // BlinkTask blink(LED_BUILTIN);
 // BlinkTask blink2(15);
@@ -68,7 +69,8 @@ UidPrintTask uidPrint(rfidReader);
 
 WifiMqttClient mqtt(WIFI_SSID, WIFI_PASSWORD, MQTT_HOST, MQTT_PORT, MQTT_USER, MQTT_PASSWORD);
 ArduinoClock systemClock;
-CommTask commTask(mqtt, bb, systemClock);
+// Authenticator authenticator;
+// CommTask commTask(mqtt, bb, systemClock, authenticator);
 
 
 void setup() {
@@ -76,8 +78,8 @@ void setup() {
   scheduler.init(50);      
 
   mqtt.begin();
-  commTask.init(100);
-  scheduler.addTask(&commTask);
+  // commTask.init(100);
+  // scheduler.addTask(&commTask);
 
   // Trafficlight
   // light.begin();
